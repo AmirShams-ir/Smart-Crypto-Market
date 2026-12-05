@@ -10,7 +10,7 @@
 ![Architecture](https://img.shields.io/badge/Architecture-Modular-8A2BE2)
 ![Analyzer](https://img.shields.io/badge/Smart%20Crypto-Analyzer-00BFA6)
 ![Trader](https://img.shields.io/badge/Smart%20Crypto-Trader-FF9800)
-![Market](https://img.shields.io/badge/Markets-Stocks%20%7C%20Forex%20%7C%20CFD-2962FF)
+![Market](https://img.shields.io/badge/Markets-Stocks%20%7C%20Crypto%20%7C%20Crypto-2962FF)
 
 **One Ecosystem. Two Independent Engines. Smarter Market Intelligence.**
 
@@ -24,8 +24,8 @@
 
 Built for Linux environments, Smart Crypto Market brings together two independent applications:
 
-- 📊 **Smart Crypto Analyzer (SQA)** — A market analysis platform with an interactive web dashboard for exploring and analyzing selected stocks and Forex currency pairs.
-- 🤖 **Smart Crypto Trader (SQT)** — An intelligent automated trading bot designed to analyze trading opportunities and execute CFD and Forex trades.
+- 📊 **Smart Crypto Analyzer (SQA)** — A market analysis platform with an interactive web dashboard for exploring and analyzing selected stocks and Crypto currency pairs.
+- 🤖 **Smart Crypto Trader (SQT)** — An intelligent automated trading bot designed to analyze trading opportunities and execute Crypto and Crypto trades.
 
 Both applications are independently developed and operated, with their own responsibilities, workflows, and execution environments.
 
@@ -47,12 +47,12 @@ An interactive financial market analysis platform designed to provide a comprehe
 
 **Core concept:**
 
-Select a stock or Forex currency pair and explore its market conditions through a dedicated web dashboard.
+Select a stock or Crypto currency pair and explore its market conditions through a dedicated web dashboard.
 
 **Key capabilities:**
 
 - 📈 Stock market analysis
-- 💱 Forex currency pair analysis
+- 💱 Crypto currency pair analysis
 - 📊 Interactive web dashboard
 - 🔍 Instrument-specific market insights
 - 🧠 Cryptoitative market analysis
@@ -67,7 +67,7 @@ Select a stock or Forex currency pair and explore its market conditions through 
 
 **SQT — Automated Trading Engine**
 
-An intelligent trading bot designed for automated trading in CFD and Forex markets.
+An intelligent trading bot designed for automated trading in Crypto and Crypto markets.
 
 **Core concept:**
 
@@ -75,8 +75,8 @@ Analyze market opportunities, make trading decisions, and execute trades through
 
 **Key capabilities:**
 
-- 🤖 Automated CFD trading
-- 💱 Automated Forex trading
+- 🤖 Automated Crypto trading
+- 💱 Automated Crypto trading
 - 🧠 Intelligent trading decisions
 - 📊 Cryptoitative trading logic
 - 🎯 Trade execution
@@ -103,11 +103,11 @@ flowchart TB
 
     B --> D["Interactive Web Dashboard"]
     D --> E["Stock Analysis"]
-    D --> F["Forex Pair Analysis"]
+    D --> F["Crypto Pair Analysis"]
 
     C --> G["Automated Trading Engine"]
-    G --> H["CFD Trading"]
-    G --> I["Forex Trading"]
+    G --> H["Crypto Trading"]
+    G --> I["Crypto Trading"]
 
     J["🐧 Linux Platform"] --> A
 
@@ -126,8 +126,8 @@ The two applications have distinct responsibilities:
 | Primary role | Market Analysis | Automated Trading |
 | Interface | Web Dashboard | Trading Bot |
 | Stocks | Analysis | — |
-| Forex | Analysis | Trading |
-| CFD | — | Trading |
+| Crypto | Analysis | Trading |
+| Crypto | — | Trading |
 | Execution | Analysis-oriented | Trade execution |
 | Operation | Independent | Independent |
 
@@ -137,19 +137,19 @@ This separation allows both projects to evolve independently while remaining par
 
 ---
 
-## 📊 Smart Crypto Analyzer (SQA)
+## 📊 Smart Crypto Analyzer (SCA)
 
 ### Explore the Market. Understand Every Instrument.
 
 Smart Crypto Analyzer is designed to provide an analytical environment for examining financial instruments.
 
-Its web dashboard allows users to select a stock or Forex currency pair and explore its market status through a dedicated analytical interface.
+Its web dashboard allows users to select a stock or Crypto currency pair and explore its market status through a dedicated analytical interface.
 
 **Primary objectives:**
 
 - Provide a centralized market analysis dashboard.
 - Support analysis of individual stocks.
-- Support analysis of Forex currency pairs.
+- Support analysis of Crypto currency pairs.
 - Present instrument-specific market information.
 - Provide an analytical foundation for understanding market conditions.
 
@@ -157,13 +157,13 @@ Its web dashboard allows users to select a stock or Forex currency pair and expl
 
 ---
 
-## 🤖 Smart Crypto Trader (SQT)
+## 🤖 Smart Crypto Trader (SCT)
 
 ### Intelligent Decisions. Automated Execution.
 
 Smart Crypto Trader is the automated trading component of Smart Crypto Market.
 
-It is designed to operate as an independent trading bot for CFD and Forex markets.
+It is designed to operate as an independent trading bot for Crypto and Crypto markets.
 
 **Primary objectives:**
 
@@ -171,7 +171,7 @@ It is designed to operate as an independent trading bot for CFD and Forex market
 - Analyze potential trading opportunities.
 - Apply Cryptoitative trading logic.
 - Generate and execute trading decisions.
-- Support automated CFD and Forex trading.
+- Support automated Crypto and Crypto trading.
 
 **Application type:** Automated Trading System.
 
