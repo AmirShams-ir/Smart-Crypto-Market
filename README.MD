@@ -41,7 +41,7 @@ Smart Crypto Market provides the overarching project structure while preserving 
 
 <h3>📊 Smart Crypto Analyzer</h3>
 
-**SQA — Market Intelligence Engine**
+**SCA — Market Intelligence Engine**
 
 An interactive financial market analysis platform designed to provide a comprehensive view of selected financial instruments.
 
@@ -65,9 +65,9 @@ Select a stock or Crypto currency pair and explore its market conditions through
 
 <h3>🤖 Smart Crypto Trader</h3>
 
-**SQT — Automated Trading Engine**
+**SCT — Automated Trading Engine**
 
-An intelligent trading bot designed for automated trading in Crypto and Crypto markets.
+An intelligent trading bot designed for automated trading in Crypto markets.
 
 **Core concept:**
 
