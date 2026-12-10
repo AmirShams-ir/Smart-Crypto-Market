@@ -106,7 +106,7 @@ Acquire::https::Timeout "20";
 Dpkg::Use-Pty "0";
 EOF
 
-ok "APT sources configured: official repositories preferred, fallback mirrors lower priority."
+ok "APT retry/time-out policy configured; existing APT repositories preserved."
 
 # ---------------------------------------------------------------------------
 # DNS: configure only when systemd-resolved is already the active resolver.
@@ -123,12 +123,30 @@ else
   warn "Existing DNS/network manager configuration preserved unchanged."
 fi
 
-# Validate basic network connectivity before updating package indexes.
-network_ok=false
-for host in github.com deb.debian.org security.debian.org archive.ubuntu.com security.ubuntu.com; do
-  if getent ahosts "$host" >/dev/null 2>&1; then network_ok=true; break; fi
+# Verify DNS resolution after preserving the active resolver configuration.
+# Test the repositories for the detected distribution; do not change DNS settings.
+case "$OS_FAMILY" in
+  debian) DNS_CHECK_HOSTS=(deb.debian.org security.debian.org) ;;
+  ubuntu) DNS_CHECK_HOSTS=(archive.ubuntu.com security.ubuntu.com) ;;
+esac
+
+DNS_RESOLVED=0
+for host in "${DNS_CHECK_HOSTS[@]}"; do
+  if getent ahosts "$host" >/dev/null 2>&1; then
+    ok "DNS resolution successful: $host"
+    DNS_RESOLVED=$((DNS_RESOLVED + 1))
+  else
+    warn "DNS resolution failed: $host"
+  fi
 done
-$network_ok || die "DNS/network connectivity check failed. Fix network access and rerun."
+[[ "$DNS_RESOLVED" -gt 0 ]] || die "DNS resolution check failed for all configured distribution repository hosts. Fix DNS/network access and rerun."
+
+# GitHub is useful for later project operations, but is not required for APT.
+if getent ahosts github.com >/dev/null 2>&1; then
+  ok "DNS resolution successful: github.com"
+else
+  warn "github.com did not resolve; repository access may be unavailable."
+fi
 
 # ---------------------------------------------------------------------------
 # NTP Setting.
