@@ -13,13 +13,9 @@ umask 022
 SCRIPT_NAME="$(basename "$0")"
 LOG_FILE="/var/log/market-adviser-bootstrap.log"
 BACKUP_DIR="/var/backups/market-adviser-bootstrap/$(date +%Y%m%d-%H%M%S)"
-APT_MAIN="/etc/apt/sources.list"
-APT_DROPIN="/etc/apt/sources.list.d/market-adviser-fallback.list"
-APT_PREF="/etc/apt/preferences.d/99-market-adviser-mirrors"
 APT_RETRY="/etc/apt/apt.conf.d/80-market-adviser-retries"
 SYSCTL_FILE="/etc/sysctl.d/90-market-adviser.conf"
 JOURNAL_DIR="/etc/systemd/journald.conf.d"
-ZRAM_CONF="/etc/default/zramswap"
 
 info(){ printf '\033[34m[INFO]\033[0m %s\n' "$*"; }
 ok(){ printf '\033[32m[ OK ]\033[0m %s\n' "$*"; }
@@ -79,6 +75,9 @@ info "Market Adviser host bootstrap"
 info "OS: ${PRETTY_NAME:-unknown} | codename: $CODENAME | arch: $ARCH"
 info "CPU threads: $CPU_COUNT | RAM: ${RAM_MB} MiB | root: $ROOT_SOURCE ($ROOT_FS)"
 info "Target profile: low-power Intel J1900 / 4 GiB RAM"
+if [[ "$RAM_MB" -lt 2048 ]]; then warn "Detected less than 2 GiB RAM; advanced analytics workloads may need reduced concurrency."; fi
+ROOT_FREE_MB="$(df -Pm / | awk 'NR==2 {print $4}')"
+if [[ "$ROOT_FREE_MB" -lt 2048 ]]; then die "At least 2 GiB free on / is recommended before provisioning; found ${ROOT_FREE_MB} MiB."; fi
 
 mkdir -p "$BACKUP_DIR"
 backup_file(){
@@ -87,12 +86,8 @@ backup_file(){
   mkdir -p "$BACKUP_DIR$(dirname "$file")"
   cp -a "$file" "$BACKUP_DIR$file"
 }
-backup_file "$APT_MAIN"
-backup_file "$APT_DROPIN"
-backup_file "$APT_PREF"
 backup_file "$APT_RETRY"
 backup_file "$SYSCTL_FILE"
-backup_file "$ZRAM_CONF"
 backup_file "$JOURNAL_DIR/market-adviser.conf"
 ok "APT and tuning configuration backups: $BACKUP_DIR"
 
@@ -100,103 +95,9 @@ export DEBIAN_FRONTEND=noninteractive
 export NEEDRESTART_MODE=a
 
 # ---------------------------------------------------------------------------
-# APT sources: official distro endpoints are preferred; official CDN and
-# regional mirrors are optional lower-priority fallback. Never disable APT
-# signature verification and never overwrite Armbian/vendor repositories.
-# ---------------------------------------------------------------------------
-if [[ "$OS_FAMILY" == debian ]]; then
-  COMPONENTS="main contrib non-free non-free-firmware"
-  cat > "$APT_MAIN" <<EOF
-# Market Adviser: official Debian repositories (preferred)
-deb https://deb.debian.org/debian $CODENAME $COMPONENTS
-deb https://deb.debian.org/debian $CODENAME-updates $COMPONENTS
-deb https://security.debian.org/debian-security $CODENAME-security $COMPONENTS
-EOF
-  cat > "$APT_DROPIN" <<EOF
-# Optional fallbacks. Official Debian endpoints above remain preferred.
-deb https://cdn-aws.deb.debian.org/debian $CODENAME $COMPONENTS
-deb https://cdn-aws.deb.debian.org/debian $CODENAME-updates $COMPONENTS
-deb https://cdn-aws.deb.debian.org/debian-security $CODENAME-security $COMPONENTS
-deb https://mirror.cdn.ir/repository/debian $CODENAME $COMPONENTS
-deb https://mirror.cdn.ir/repository/debian $CODENAME-updates $COMPONENTS
-deb https://mirror.cdn.ir/repository/debian-security $CODENAME-security $COMPONENTS
-deb https://repo.iut.ac.ir/debian $CODENAME $COMPONENTS
-deb https://repo.iut.ac.ir/debian $CODENAME-updates $COMPONENTS
-deb https://mirror.arvancloud.ir/debian $CODENAME $COMPONENTS
-deb https://mirror.arvancloud.ir/debian-security $CODENAME-security $COMPONENTS
-EOF
-  cat > "$APT_PREF" <<'EOF'
-Package: *
-Pin: origin "deb.debian.org"
-Pin-Priority: 700
-
-Package: *
-Pin: origin "security.debian.org"
-Pin-Priority: 700
-
-Package: *
-Pin: origin "cdn-aws.deb.debian.org"
-Pin-Priority: 600
-
-Package: *
-Pin: origin "mirror.cdn.ir"
-Pin-Priority: 400
-
-Package: *
-Pin: origin "repo.iut.ac.ir"
-Pin-Priority: 350
-
-Package: *
-Pin: origin "mirror.arvancloud.ir"
-Pin-Priority: 300
-EOF
-else
-  COMPONENTS="main restricted universe multiverse"
-  cat > "$APT_MAIN" <<EOF
-# Market Adviser: official Ubuntu repositories (preferred)
-deb https://archive.ubuntu.com/ubuntu $CODENAME $COMPONENTS
-deb https://archive.ubuntu.com/ubuntu $CODENAME-updates $COMPONENTS
-deb https://archive.ubuntu.com/ubuntu $CODENAME-backports $COMPONENTS
-deb https://security.ubuntu.com/ubuntu $CODENAME-security $COMPONENTS
-EOF
-  cat > "$APT_DROPIN" <<EOF
-# Optional fallbacks. Official Ubuntu endpoints above remain preferred.
-deb https://ubuntu-archive.trafficmanager.net/ubuntu $CODENAME $COMPONENTS
-deb https://ubuntu-archive.trafficmanager.net/ubuntu $CODENAME-updates $COMPONENTS
-deb https://ubuntu-archive.trafficmanager.net/ubuntu $CODENAME-backports $COMPONENTS
-deb https://mirror.cdn.ir/ubuntu $CODENAME $COMPONENTS
-deb https://mirror.cdn.ir/ubuntu $CODENAME-updates $COMPONENTS
-deb https://mirror.cdn.ir/ubuntu $CODENAME-security $COMPONENTS
-deb https://repo.iut.ac.ir/ubuntu $CODENAME $COMPONENTS
-deb https://repo.iut.ac.ir/ubuntu $CODENAME-updates $COMPONENTS
-deb https://mirror.arvancloud.ir/ubuntu $CODENAME $COMPONENTS
-EOF
-  cat > "$APT_PREF" <<'EOF'
-Package: *
-Pin: origin "archive.ubuntu.com"
-Pin-Priority: 700
-
-Package: *
-Pin: origin "security.ubuntu.com"
-Pin-Priority: 700
-
-Package: *
-Pin: origin "ubuntu-archive.trafficmanager.net"
-Pin-Priority: 600
-
-Package: *
-Pin: origin "mirror.cdn.ir"
-Pin-Priority: 400
-
-Package: *
-Pin: origin "repo.iut.ac.ir"
-Pin-Priority: 350
-
-Package: *
-Pin: origin "mirror.arvancloud.ir"
-Pin-Priority: 300
-EOF
-fi
+# Preserve current APT sources and administrator-selected mirrors. This is
+# important on Debian 12/13 systems that use deb822 .sources definitions.
+info "Preserving existing APT repositories; configuring retry/time-out policy only."
 
 cat > "$APT_RETRY" <<'EOF'
 Acquire::Retries "3";
@@ -212,27 +113,19 @@ ok "APT sources configured: official repositories preferred, fallback mirrors lo
 # Do not replace /etc/resolv.conf, disable a network manager, or hard-code
 # interface addresses. NetworkManager/ifupdown configurations stay untouched.
 # ---------------------------------------------------------------------------
+# Preserve the active resolver and site-specific DNS/security policy.
+# Do not hard-code public DNS or alter /etc/resolv.conf/network-manager settings.
 if command -v resolvectl >/dev/null 2>&1 &&
    systemctl is-active --quiet systemd-resolved 2>/dev/null; then
-  mkdir -p /etc/systemd/resolved.conf.d
-  backup_file /etc/systemd/resolved.conf.d/market-adviser.conf
-  cat > /etc/systemd/resolved.conf.d/market-adviser.conf <<'EOF'
-[Resolve]
-DNS=1.1.1.1 8.8.8.8 9.9.9.9 208.67.222.222
-FallbackDNS=1.0.0.1 8.8.4.4 149.112.112.112 208.67.220.220
-DNSSEC=allow-downgrade
-Cache=yes
-EOF
-  systemctl restart systemd-resolved
-  ok "DNS configured through existing systemd-resolved."
+  resolvectl flush-caches || warn "Could not flush systemd-resolved cache."
+  ok "Existing systemd-resolved configuration preserved."
 else
-  warn "systemd-resolved is not the active resolver; preserving current DNS/network manager configuration."
-  warn "No resolv.conf replacement or local DNS daemon will be installed."
+  warn "Existing DNS/network manager configuration preserved unchanged."
 fi
 
 # Validate basic network connectivity before updating package indexes.
 network_ok=false
-for host in deb.debian.org archive.ubuntu.com github.com; do
+for host in github.com deb.debian.org security.debian.org archive.ubuntu.com security.ubuntu.com; do
   if getent ahosts "$host" >/dev/null 2>&1; then network_ok=true; break; fi
 done
 $network_ok || die "DNS/network connectivity check failed. Fix network access and rerun."
@@ -240,6 +133,8 @@ $network_ok || die "DNS/network connectivity check failed. Fix network access an
 # ---------------------------------------------------------------------------
 # NTP Setting.
 # ---------------------------------------------------------------------------
+mkdir -p /etc/systemd/timesyncd.conf.d
+backup_file /etc/systemd/timesyncd.conf.d/ipv4.conf
 cat > /etc/systemd/timesyncd.conf.d/ipv4.conf <<'EOF'
 [Time]
 NTP=162.159.200.1 162.159.200.123
@@ -253,24 +148,29 @@ timedatectl status
 # ---------------------------------------------------------------------------
 # Update base system and install tools required by the application's installer.
 # ---------------------------------------------------------------------------
-info "Refreshing APT indexes and upgrading installed packages..."
+info "Refreshing APT indexes..."
 apt-get update
-apt-get -y upgrade
+if [[ "${BOOTSTRAP_FULL_UPGRADE:-0}" == "1" ]]; then
+  info "BOOTSTRAP_FULL_UPGRADE=1: applying full package upgrade."
+  apt-get -y upgrade
+else
+  info "Skipping full distribution upgrade (set BOOTSTRAP_FULL_UPGRADE=1 to opt in)."
+fi
 apt-get install -y --no-install-recommends \
   ca-certificates curl wget git gnupg lsb-release \
   build-essential pkg-config \
   python3 python3-venv python3-pip python3-dev \
   libopenblas0-pthread libgfortran5 \
   sqlite3 libsqlite3-0 \
-  chrony vnstat ethtool irqbalance \
+  vnstat ethtool irqbalance \
   unattended-upgrades needrestart
 ok "Base system updated and prerequisites installed."
 
 # ---------------------------------------------------------------------------
 # Time synchronization: keep local timezone; enable chrony only if available.
 # ---------------------------------------------------------------------------
-if systemctl list-unit-files chrony.service >/dev/null 2>&1; then
-  systemctl enable --now chrony || warn "chrony could not be started; inspect timedatectl."
+if systemctl list-unit-files systemd-timesyncd.service >/dev/null 2>&1; then
+  systemctl enable --now systemd-timesyncd.service || warn "systemd-timesyncd could not be enabled."
 fi
 
 # ---------------------------------------------------------------------------
@@ -365,20 +265,13 @@ if command -v dpkg-reconfigure >/dev/null 2>&1; then
   dpkg-reconfigure -f noninteractive unattended-upgrades >/dev/null 2>&1 || true
 fi
 
-# Install zram-tools only if no zram device is present and RAM <= 4 GiB.
-if [[ "$RAM_MB" -le 4096 ]] &&
-   ! lsblk -o NAME 2>/dev/null | grep -q '^zram' &&
-   ! grep -qE '^[[:space:]]*zram' /proc/swaps 2>/dev/null; then
-  apt-get install -y --no-install-recommends zram-tools || warn "zram-tools installation skipped."
-  if [[ -f "$ZRAM_CONF" ]]; then
-    cat > "$ZRAM_CONF" <<'EOF'
-# Market Adviser: modest compressed-memory reserve for 4 GiB hosts
-ALGO=zstd
-PERCENT=25
-PRIORITY=100
-EOF
-    systemctl enable --now zramswap.service 2>/dev/null || warn "zramswap service unavailable; swapfile remains available."
-  fi
+# Do not add a second memory-compression layer or alter any existing zram
+# configuration. The optional swapfile above is used only when no swap exists.
+if lsblk -o NAME 2>/dev/null | grep -q '^zram' ||
+   grep -qE '^[[:space:]]*/dev/zram' /proc/swaps 2>/dev/null; then
+  ok "Existing zram device detected; leaving its configuration unchanged."
+else
+  info "No zram device detected; leaving zram disabled for predictable memory use."
 fi
 
 # ---------------------------------------------------------------------------
@@ -397,6 +290,6 @@ apt-get autoclean -y
 ok "Market Adviser host bootstrap completed."
 info "Log: $LOG_FILE"
 info "Backup: $BACKUP_DIR"
-info "Next: clone the repository as the normal application user and run ./install.sh."
+info "Next: clone the repository as the normal application user; run the project installer from its documented application directory."
 info "After installation, set up systemd timers with scripts/install-timers.sh (review APP_DIR/user first)."
 info "A reboot is recommended if the kernel or core system libraries were upgraded."
